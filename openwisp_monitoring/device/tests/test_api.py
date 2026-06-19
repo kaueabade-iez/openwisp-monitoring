@@ -543,6 +543,30 @@ class TestDeviceApi(AuthenticationMixin, TestGeoMixin, DeviceMonitoringTestCase)
         r = self.client.get(self._url(uuid4(), "MADEUP"))
         self.assertEqual(r.status_code, 404)
 
+    def test_post_device_metrics_with_unhyphenated_uuid(self):
+        o = self._create_org()
+        d = self._create_device(organization=o)
+        data = self._data()
+        url = f"/api/v1/monitoring/device/{d.id.hex}/?key={d.key}"
+        netjson = json.dumps(data)
+        r = self.client.post(url, netjson, content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        hyphenated_url = self._url(d.pk, d.key)
+        r = self.client.get(hyphenated_url)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(str(r.data["id"]), str(d.pk))
+
+    def test_get_device_metrics_with_unhyphenated_uuid(self):
+        dd = self.create_test_data(no_resources=True)
+        d = self.device_model.objects.get(pk=dd.pk)
+        unhyphenated_url = f"/api/v1/monitoring/device/{d.pk.hex}/?key={d.key}"
+        hyphenated_url = self._url(d.pk, d.key)
+        r_unhyphenated = self.client.get(unhyphenated_url)
+        r_hyphenated = self.client.get(hyphenated_url)
+        self.assertEqual(r_unhyphenated.status_code, 200)
+        self.assertEqual(r_hyphenated.status_code, 200)
+        self.assertEqual(r_unhyphenated.data["id"], r_hyphenated.data["id"])
+
     def test_get_device_metrics_401(self):
         d = self._create_device(organization=self._create_org())
         self.client.logout()
